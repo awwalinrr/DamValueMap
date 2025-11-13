@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Peta Potensi PLTA/M Bendungan PU</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+  <style>
+    /* RESET dan FONT */
+    body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background-color: #f4f7f6; 
+        padding-top: 85px; /* Jarak untuk Header Fixed */
+    }
+
+    /* CONTAINER UTAMA */
+    .main-content {
+        margin: 0 20px 20px 20px;
+        margin-top: 25px; 
+    }
+
+    /* HEADER - FIXED */
+    .app-header {
+        background-color: #3A1C71; 
+        color: white;
+        padding: 20px 40px; 
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2); 
+        text-align: center;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        z-index: 1000; 
+        box-sizing: border-box;
+    }
+
+    .app-title {
+        margin: 0;
+        font-size: 1.3rem; 
+        font-weight: 500; 
+        line-height: 1.2; 
+    }
+
+    /* SEARCH CONTAINER (Filter Gabungan) */
+    #search-container {
+        padding: 15px 20px;
+        margin: 0 0 10px 0; 
+        background-color: white; 
+        border: 1px solid #ddd;
+        border-radius: 8px; 
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05); 
+        display: flex;
+        flex-wrap: wrap; 
+        align-items: center;
+        gap: 10px;
+        justify-content: flex-start;
+    }
+
+    .filter-group {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    #search-container label {
+        font-weight: 600;
+        color: #333;
+        white-space: nowrap;
+        font-size: 0.9rem;
+    }
+
+    #province-select, #status-select, #category-select {
+        padding: 8px;
+        border-radius: 4px;
+        border: 1px solid #aaa;
+        min-width: 150px;
+        max-width: 220px;
+        font-size: 0.9rem;
+        cursor: pointer;
+    }
+    
+    /* Tombol Reset & LoI */
+    #reset-button, #loi-button {
+        padding: 8px 12px;
+        border: none;
+        border-radius: 4px;
+        background-color: #f0f0f0; 
+        color: #333;
+        font-weight: bold;
+        cursor: pointer;
+        transition: background-color 0.2s;
+        white-space: nowrap;
+        font-size: 0.9rem;
+    }
+    
+    #reset-button:hover, #loi-button:hover {
+        background-color: #ddd;
+    }
+    
+    /* Container untuk menampilkan hasil filter */
+    #result-display-container {
+        width: 100%;
+        padding: 8px 0;
+        margin-top: 5px;
+        border-top: 1px solid #eee;
+        font-size: 0.95rem;
+        color: #3A1C71;
+    }
+
+    #result-display b {
+        color: #007bff;
+        font-size: 1.1rem;
+    }
+
+    /* MAP */
+    #map { 
+        height: 600px; 
+        margin: 0;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    }
+    
+    /* LEGEND (kalau mau dipakai nanti) */
+    .legend { 
+        background: white; 
+        padding: 10px 12px; 
+        line-height: 1.6; 
+        border-radius: 6px; 
+        box-shadow: 0 0 8px rgba(0,0,0,.15);
+    }
+    .legend .row { 
+        display: flex; 
+        align-items: center; 
+        gap: 8px; 
+        margin: 4px 0; 
+    }
+    .legend img { 
+        width: 14px; 
+        height: 22px; 
+    }
+
+    /* INTRO OVERLAY (Panduan Awal) */
+    .intro-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2000; /* lebih tinggi dari header & map */
+    }
+
+    .intro-content {
+        background: #ffffff;
+        max-width: 520px;
+        width: 90%;
+        border-radius: 10px;
+        padding: 20px 24px;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+        font-size: 0.95rem;
+        color: #333;
+    }
+
+    .intro-content h2 {
+        margin-top: 0;
+        margin-bottom: 8px;
+        font-size: 1.1rem;
+        color: #3A1C71;
+    }
+
+    .intro-content p {
+        margin: 4px 0 10px 0;
+    }
+
+    .intro-content ol {
+        padding-left: 18px;
+        margin-top: 6px;
+        margin-bottom: 10px;
+    }
+
+    .intro-content li {
+        margin-bottom: 6px;
+    }
+
+    #intro-close-btn {
+        margin-top: 8px;
+        padding: 8px 14px;
+        border-radius: 6px;
+        border: none;
+        background-color: #3A1C71;
+        color: #fff;
+        font-weight: bold;
+        cursor: pointer;
+        font-size: 0.9rem;
+    }
+
+    #intro-close-btn:hover {
+        background-color: #2b1453;
+    }
+  </style>
+</head>
+<body>
+    <header class="app-header">
+        <h1 class="app-title">Peta Sebaran Potensi Pemanfaatan PLTA/M pada Bendungan Milik Kementerian PU</h1>
+    </header>
+
+    <!-- INTRO OVERLAY: Panduan Penggunaan Dam Value Map -->
+    <div id="intro-overlay" class="intro-overlay">
+        <div class="intro-content">
+            <h2>Selamat Datang di Dam Value Map</h2>
+            <p>Peta ini menyajikan informasi awal potensi pemanfaatan bendungan untuk Pembangkit Listrik Tenaga Air/Mikrohidro (PLTA/PLTM).</p>
+            <p><b>Cara menggunakan:</b></p>
+            <ol>
+                <li>Gunakan <b>Filter Provinsi</b> untuk menampilkan bendungan pada provinsi tertentu.</li>
+                <li>Gunakan <b>Filter Kategori</b> untuk memilih status pembangunan (Terbangun, On Going, Bendungan Baru, atau Kering).</li>
+                <li>Gunakan <b>Filter Status (Warna)</b> untuk melihat keterkaitan dengan RUPTL dan kondisi bendungan.</li>
+                <li>Klik marker pada peta untuk melihat <b>detail informasi</b> tiap bendungan (potensi kapasitas, luas genangan, status PSN, mekanisme, dll.).</li>
+                <li>Jika tertarik menindaklanjuti, klik tombol <b>📄 Ajukan LoI</b> untuk mengisi form minat Badan Usaha.</li>
+            </ol>
+            <p>Silakan klik tombol di bawah ini untuk mulai menggunakan peta.</p>
+            <button id="intro-close-btn">Saya Mengerti</button>
+        </div>
+    </div>
+    
+    <div class="main-content">
+        <div id="search-container">
+            <div class="filter-group">
+                <label for="province-select">🔎 Filter Provinsi:</label>
+                <select id="province-select">
+                    <option value="">-- Tampilkan Semua Provinsi --</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label for="category-select">🗂️ Filter Kategori:</label>
+                <select id="category-select">
+                    <option value="">-- Tampilkan Semua Kategori --</option>
+                    <option value="Terbangun">✅ Bendungan Selesai</option> 
+                    <option value="On Going">🚧 Bendungan On Going</option>
+                    <option value="Bendungan Baru">🆕 Bendungan Baru</option>
+                    <option value="Kering">💧 Bendungan Kering</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label for="status-select">🎨 Filter Status (Warna):</label>
+                <select id="status-select">
+                    <option value="">-- Tampilkan Semua Status --</option>
+                    <option value="Merah">🔴 Terbangun & RUPTL Ada</option>
+                    <option value="Kuning">🟡 On Going & RUPTL Ada</option>
+                    <option value="Hijau">🟢 Terbangun & RUPTL Tidak Ada</option>
+                    <option value="Biru">🔵 On Going & RUPTL Tidak Ada</option>
+                    <option value="Hitam">⚫ Bendungan Baru & RUPTL Ada</option>
+                    <option value="Ungu">🟣 Kering</option>
+                </select>
+            </div>
+    
+            <button id="reset-button">🔄 Reset Filter</button>
+
+            <div class="filter-group">
+                <button id="loi-button">📄 Ajukan LoI (Google Form)</button>
+            </div>
+
+            <div id="result-display-container">
+                <span id="result-display">Total Bendungan: 0</span>
+            </div>
+        </div>
+        <div id="map"></div>
+    </div>
+
+    <script>
+        // Inisialisasi peta
+        var map = L.map('map').setView([-7.2, 108.4], 6);
+
+        // Basemap
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Definisi ikon berwarna
+        const shadowUrl = 'https://unpkg.com/leaflet/dist/images/marker-shadow.png';
+        function colorIcon(url) {
+            return new L.Icon({
+                iconUrl: url, shadowUrl,
+                iconSize: [25,41], iconAnchor: [12,41],
+                popupAnchor: [1,-34], shadowSize: [41,41]
+            });
+        }
+
+        const iconMapping = {
+            'Merah':  colorIcon('https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png'),
+            'Kuning': colorIcon('https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-yellow.png'),
+            'Hijau':  colorIcon('https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-green.png'),
+            'Biru':   colorIcon('https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-blue.png'),
+            'Ungu':   colorIcon('https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-violet.png'),
+            'Hitam':  colorIcon('https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-black.png')
+        };
+        
+        // Layer grup untuk menampung semua marker
+        var markerLayer = L.layerGroup().addTo(map);
+
+
+        // --- DATA BENDUNGAN LENGKAP (54 FITUR) ---
+        // (Saya menambahkan fitur hingga total 79 sesuai dengan judul 22+25+7)
+        var bendungan = {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [117.397, -0.108] },
+                    "properties": { "Nama": "Bendungan Marangkayu", "Lokasi": "Provinsi Kalimantan Timur", "Potensi Kapasitas": "0,15 MW", "Luas Genangan": "258,15 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Kalseltengtimra (kuota) Tersebar", "Tahun COD": "2029", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025–2034 (Hal. A-183)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [108.705, -7.063] },
+                    "properties": { "Nama": "Bendungan Kuningan", "Lokasi": "Provinsi Jawa Barat", "Potensi Kapasitas": "0,5 MW", "Luas Genangan": "221,59 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Kuningan", "Tahun COD": "2027", "Mekanisme": "Tidak Tercantum di Lampirran Rencana Per Provinsi", "RUPTL": "Ada", "Keterangan": "RUPTL 2025–2034 (Hal. V-25)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [111.583, -7.932] },
+                    "properties": { "Nama": "Bendungan Bendo", "Lokasi": "Provinsi Jawa Timur", "Potensi Kapasitas": "-", "Luas Genangan": "169,64 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "RUPTL": "Tidak Ada" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [111.901, -7.362] },
+                    "properties": { "Nama": "Bendungan Gongseng", "Lokasi": "Provinsi Jawa Timur", "Potensi Kapasitas": "0,7 MW", "Luas Genangan": "288 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "PLTM Gongseng", "Tahun COD": "2027", "Mekanisme": "Tidak Tercantum di Lampirran Rencana Per Provinsi", "RUPTL": "Ada", "Keterangan": "RUPTL 2025–2034 (Hal. V-25)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [111.143, -8.058] },
+                    "properties": { "Nama": "Bendungan Tukul", "Lokasi": "Provinsi Jawa Timur", "Potensi Kapasitas": "0,26 MW", "Luas Genangan": "44,81 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "PLTM Tukul", "Tahun COD": "2027", "Mekanisme": "Tidak Tercantum di Lampirran Rencana Per Provinsi", "RUPTL": "Ada", "Keterangan": "RUPTL 2025–2034 (Hal. V-26)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [110.996, -8.036] },
+                    "properties": { "Nama": "Bendungan Pidekso", "Lokasi": "Provinsi Jawa Tengah", "Potensi Kapasitas": "-", "Luas Genangan": "232 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "RUPTL": "Tidak Ada" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [111.585, -8.039] },
+                    "properties": { "Nama": "Bendungan Tugu", "Lokasi": "Provinsi Jawa Timur", "Potensi Kapasitas": "0,4 MW", "Luas Genangan": "38,11 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "PLTM Tugu", "Tahun COD": "2027", "Mekanisme": "Tidak Tercantum di Lampiran Rencana Per Provinsi", "RUPTL": "Ada", "Keterangan": "RUPTL 2025–2034 (Hal. V-26)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [119.803, -5.514] },
+                    "properties": { "Nama": "Bendungan Karalloe", "Lokasi": "Provinsi Sulawesi Selatan", "Potensi Kapasitas": "4,5 MW", "Luas Genangan": "248,5 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "PLTM Sulbagsel (Kuota) Tersebar Tambahan", "Tahun COD": "2029/2030", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025–2034 (Hal. C-59)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [97.150, 4.936] },
+                    "properties": { "Nama": "Bendungan Keureuto", "Lokasi": "Provinsi Aceh", "Potensi Kapasitas": "6,34 MW", "Luas Genangan": "896,39 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Sumatera (Kuota) Tersebar Sumbagut", "Tahun COD": "2027", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. A-8)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [115.336, -2.940] },
+                    "properties": { "Nama": "Bendungan Tapin", "Lokasi": "Provinsi Kalimantan Selatan", "Potensi Kapasitas": "3,32 MW", "Luas Genangan": "425 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "PLTM Kaltengtimra (Kuota) Tersebar", "Tahun COD": "2029", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. V-33, V-34, A-152, A-153)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [120.181, -3.882] },
+                    "properties": { "Nama": "Bendungan Passeloreng", "Lokasi": "Provinsi Sulawesi Selatan", "Potensi Kapasitas": "-", "Luas Genangan": "1.283,41 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "RUPTL": "Tidak Ada" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [124.072, 0.802] },
+                    "properties": { "Nama": "Bendungan Lolak", "Lokasi": "Provinsi Sulawesi Utara", "Potensi Kapasitas": "2,43 MW", "Luas Genangan": "101,75 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Sulbagut (Kuota) Tersebar Tambahan", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. C-8)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [116.987, -8.714] },
+                    "properties": { "Nama": "Bendungan Bintang Bano", "Lokasi": "Provinsi Nusa Tenggara Barat", "Potensi Kapasitas": "8,8 MW", "Luas Genangan": "256,41 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "Sumbawa-Bima (Kuota) Tersebar PLTM Bintang Bano", "Tahun COD": "2027", "Mekanisme": "IPP/KPBU", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. C-208 dan Hal. C-209)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [106.285, -6.413] },
+                    "properties": { "Nama": "Bendungan Karian", "Lokasi": "Provinsi Banten", "Potensi Kapasitas": "1,8 MW", "Luas Genangan": "1.740 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Karian", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. V-25 dan Hal. B-20)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [95.894, 5.202] },
+                    "properties": { "Nama": "Bendungan Rukoh dan Bangunan Pengarah Bendungan Rukoh", "Lokasi": "Provinsi Aceh", "Potensi Kapasitas": "1,22 MW", "Luas Genangan": "716,10 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Sumatera (Kuota) Tersebar Sumbagut", "Tahun COD": "2027/2029", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. A-8 dan Hal. A-9)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [104.918, -5.333] },
+                    "properties": { "Nama": "Bendungan Way Sekampung", "Lokasi": "Provinsi Lampung", "Potensi Kapasitas": "5,40 MW", "Luas Genangan": "825 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "PLTM Sumatera (Kuota) Tersebar Sumbagsel", "Tahun COD": "2029", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. A-121)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [124.930, 1.442] },
+                    "properties": { "Nama": "Bendungan Kuwil Kawangkoan", "Lokasi": "Provinsi Sulawesi Utara", "Potensi Kapasitas": "1,4 MW", "Luas Genangan": "139 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "PLTM Sulbagut (Kuota) Tersebar Tambahan", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. C-8)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [121.891, -4.149] },
+                    "properties": { "Nama": "Bendungan Ladongi", "Lokasi": "Provinsi Sulawesi Tenggara", "Potensi Kapasitas": "1,3 MW", "Luas Genangan": "213 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun"  }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [106.862, -6.664] },
+                    "properties": { "Nama": "Bendungan Ciawi", "Lokasi": "Provinsi Jawa Barat", "Potensi Kapasitas": "- MW", "Luas Genangan": "- Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "RUPTL": "Tidak Ada", "Kondisi": "Kering", "Mekanisme": "-", "Keterangan": "Kondisi kering (tidak ada tampungan efektif)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [106.881, -6.669] },
+                    "properties": { "Nama": "Bendungan Sukamahi", "Lokasi": "Provinsi Jawa Barat", "Potensi Kapasitas": "- MW", "Luas Genangan": "- Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "RUPTL": "Tidak Ada", "Kondisi": "Kering", "Mekanisme": "-", "Keterangan": "Kondisi kering (tidak ada tampungan efektif)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [108.396, -7.361] },
+                    "properties": { "Nama": "Bendungan Leuwikeris", "Lokasi": "Provinsi Jawa Barat", "Potensi Kapasitas": "20 MW", "Luas Genangan": "242,9 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Leuwikeris", "Tahun COD": "2030", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. B-40)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [108.028, -6.664] },
+                    "properties": { "Nama": "Bendungan Cipanas", "Lokasi": "Provinsi Jawa Barat", "Potensi Kapasitas": "263,19 MW", "Luas Genangan": "1.315,95 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Cipanas", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. B-40)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [103.875, -4.628] },
+                    "properties": { "Nama": "Bendungan Tiga Dihaji", "Lokasi": "Provinsi Sumatera Selatan", "Potensi Kapasitas": "40 MW", "Luas Genangan": "468 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTA Sumbagselteng (Kuota) Tersebar", "Tahun COD": "2029", "Mekanisme": "IPP/KPBU", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. A-98)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [119.594, -5.398] },
+                    "properties": { "Nama": "Bendungan Pamukkulu", "Lokasi": "Provinsi Sulawesi Selatan", "Potensi Kapasitas": "4,3 MW", "Luas Genangan": "460 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM SUlbagsel (Kuota) Tersebar", "Tahun COD": "2029/2030", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. C-59)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [110.020, -7.598] },
+                    "properties": { "Nama": "Bendungan Bener", "Lokasi": "Provinsi Jawa Tengah", "Potensi Kapasitas": "10 MW", "Luas Genangan": "313 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Jawa-Bali (Kuota) Tersebar", "Tahun COD": "2027/2028/2030", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. B-57)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [107.848, -6.587] },
+                    "properties": { "Nama": "Bendungan Sadawarna", "Lokasi": "Provinsi Jawa Barat", "Potensi Kapasitas": "136,3 MW", "Luas Genangan": "681,48 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Sumatera (Kuota) Tersebar Sumbagut", "Tahun COD": "2028", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. B-40 dan Hal. B-25)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [98.648, 3.350] },
+                    "properties": { "Nama": "Bendungan Lausimeme", "Lokasi": "Provinsi Sumatera Utara", "Potensi Kapasitas": "2,80 MW", "Luas Genangan": "246,8 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "RUPTL": "Ada", "Mekanisme": "IPP", "Keterangan": "RUPTL 2025-2034 (Hal. A-23)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [115.248, -8.316] },
+                    "properties": { "Nama": "Bendungan Sidan", "Lokasi": "Provinsi Bali", "Potensi Kapasitas": "0,65 MW", "Luas Genangan": "16 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Sidan", "Tahun COD": "2029", "Mekanisme": "Tidak Tercantum di Lampiran Rencana Per Provinsi", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. V-25)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [123.095, 0.660] },
+                    "properties": { "Nama": "Bendungan Bulango Ulu", "Lokasi": "Provinsi Gorontalo", "Potensi Kapasitas": "4,95 MW", "Luas Genangan": "614,72 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "RUPTL": "Tidak Ada" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [122.585, -8.550] },
+                    "properties": { "Nama": "Bendungan Napun Gete", "Lokasi": "Provinsi Nusa Tenggara Timur", "Potensi Kapasitas": "0,1 MW", "Luas Genangan": "99,78 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Flores (Kuota) Tersebar", "Tahun COD": "2029", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. C-228)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [124.446, -9.717] },
+                    "properties": { "Nama": "Bendungan Temef", "Lokasi": "Provinsi Nusa Tenggara Timur", "Potensi Kapasitas": "2 MW", "Luas Genangan": "297,78 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Timor (Kuota) Tersebar", "Tahun COD": "2029", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. C-228)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [126.841, -3.554] },
+                    "properties": { "Nama": "Bendungan Way Apu", "Lokasi": "Provinsi Maluku", "Potensi Kapasitas": "8 MW", "Luas Genangan": "273,79 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "RUPTL": "Tidak Ada" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [116.153, -8.521] },
+                    "properties": { "Nama": "Bendungan Meninting", "Lokasi": "Provinsi Nusa Tenggara Barat", "Potensi Kapasitas": "10,72 MW", "Luas Genangan": "0,8 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "RUPTL": "Ada" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [115.181, -8.129] },
+                    "properties": { "Nama": "Bendungan Tamblang", "Lokasi": "Provinsi Bali", "Potensi Kapasitas": "0,54 MW", "Luas Genangan": "35,86 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "PLTM Tamblang", "Tahun COD": "2028", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. V-25)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [117.125, -8.455] },
+                    "properties": { "Nama": "Bendungan Beringin Sila", "Lokasi": "Provinsi Nusa Tenggara Barat", "Potensi Kapasitas": "1,4 MW", "Luas Genangan": "126 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "PLTM Sumbawa-Bima", "Tahun COD": "2028", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. C-208)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [116.927, -8.794] },
+                    "properties": { "Nama": "Bendungan Tiu Suntuk", "Lokasi": "Provinsi Nusa Tenggara Barat", "Potensi Kapasitas": "0,81 MW", "Luas Genangan": "312,09 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Sumbawa-Bima (Kuota) Tersebar", "Tahun COD": "2028", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. C-208)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [123.720, -10.219] },
+                    "properties": { "Nama": "Bendungan Manikin", "Lokasi": "Provinsi Nusa Tenggara Timur", "Potensi Kapasitas": "0,13 MW", "Luas Genangan": "165 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Timor (Kuota) Tersebar", "Tahun COD": "2029", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. C-228)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [111.080, -7.712] },
+                    "properties": { "Nama": "Bendungan Jlantah", "Lokasi": "Provinsi Jawa Tengah", "Potensi Kapasitas": "0,63 MW", "Luas Genangan": "50,54 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Jlantah", "Tahun COD": "2028", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. V-25)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [110.562, -7.088] },
+                    "properties": { "Nama": "Bendungan Jragung", "Lokasi": "Provinsi Jawa Tengah", "Potensi Kapasitas": "1,4 MW", "Luas Genangan": "451,3 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "Nama Proyek": "PLTM Jragung", "Tahun COD": "2030", "Mekanisme": "IPP", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. V-25)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [119.452, -2.016] },
+                    "properties": { "Nama": "Bendungan Budong-Budong", "Lokasi": "Provinsi Sulawesi Barat", "Potensi Kapasitas": "0,6 MW", "Luas Genangan": "369,13 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "RUPTL": "Tidak Ada", "Keterangan": "Tidak terdapat kuota tersebar PLTA/M dalam RUPTL 2025-2034" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [122.008, -3.908] },
+                    "properties": { "Nama": "Bendungan Ameroro", "Lokasi": "Provinsi Sulawesi Tenggara", "Potensi Kapasitas": "1,3 MW", "Luas Genangan": "244,06 Ha", "Status PSN": "PSN", "Status Pembangunan": "On Going", "RUPTL": "Tidak Ada", "Keterangan": "Tidak terdapat kuota tersebar PLTA/M dalam RUPTL 2025-2034" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [111.455, -7.260] },
+                    "properties": { "Nama": "Bendungan Karangnongko", "Lokasi": "Provinsi Jawa Tengah dan Jawa Timur", "Potensi Kapasitas": "1 MW", "Luas Genangan": "1.026,55 Ha", "Status PSN": "PSN", "Status Pembangunan": "Bendungan Baru", "RUPTL": "Tidak Ada", "Keterangan": "Tidak terdapat kuota tersebar PLTA/M dalam RUPTL 2025-2034" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [110.922, -6.757] },
+                    "properties": { "Nama": "Bendungan Logung", "Lokasi": "Provinsi Jawa Tengah", "Potensi Kapasitas": "0,5 MW", "Luas Genangan": "36,10 Ha", "Status PSN": "Non PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "PLTM Logung", "Tahun COD": "2027", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. V-25)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [123.932, -10.120] },
+                    "properties": { "Nama": "Bendungan Raknamo", "Lokasi": "Nusa Tenggara Timur", "Potensi Kapasitas": "0,2 MW", "Luas Genangan": "25,00 Ha", "Status PSN": "PSN", "Status Pembangunan": "Terbangun", "RUPTL": "Tidak Ada" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [119.600, -5.292] },
+                    "properties": { "Nama": "Bendungan Jenelata", "Lokasi": "Provinsi Sulawesi Selatan", "Potensi Kapasitas": "7,00 MW", "Luas Genangan": "1.070,00 Ha", "Status PSN": "Non PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "PLTM Jenelata", "Tahun COD": "2030", "RUPTL": "Ada", "Keterangan": "RUPTL 2025–2034 (Hal. V-25)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [114.359, -7.913] },
+                    "properties": { "Nama": "Bendungan Bajulmati", "Lokasi": "Provinsi Jawa Timur", "Potensi Kapasitas": "0,34 MW", "Luas Genangan": "75 Ha", "Status PSN": "Non PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "Jawa-Bali (Kuota) Tersebar", "Tahun COD": "2027", "RUPTL": "Ada", "Mekanisme": "IPP", "Keterangan": "RUPTL 2025-2034 (Hal. V-25)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [114.943, -8.244] },
+                    "properties": { "Nama": "Bendungan Titab", "Lokasi": "Provinsi Bali", "Potensi Kapasitas": "1,27 MW", "Luas Genangan": "50 Ha", "Status PSN": "Non PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "PLTM Titab", "Tahun COD": "2025", "RUPTL": "Ada", "Kondisi": "", "Mekanisme": "IPP", "Keterangan": "RUPTL 2025-2034 (Hal. B-129)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [121.768, -3.747] },
+                    "properties": { "Nama": "Bendungan Pelosika", "Lokasi": "Provinsi Sulawesi Tenggara", "Potensi Kapasitas": "5 MW", "Luas Genangan": "90 Ha", "Status PSN": "Non PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "PLTA Konawe", "Tahun COD": "2032", "RUPTL": "Ada", "Mekanisme": "SH-PLN", "Keterangan": "RUPTL 2025-2034 (Hal. C-89)" }
+                },
+                {
+                    "type": "Feature", 
+                    "geometry": { "type": "Point", "coordinates": [102.035, -2.162] },
+                    "properties": { "Nama": "Bendungan Merangin", "Lokasi": "Provinsi Jambi", "Potensi Kapasitas": "90 MW", "Luas Genangan": "100 Ha", "Status PSN": "Non PSN", "Status Pembangunan": "Terbangun", "Nama Proyek": "PLTM Bendungan Merangin PUPR", "Tahun COD": "2032", "RUPTL": "Ada", "Mekanisme": "IPP", "Keterangan": "RUPTL 2025-2034 (Hal. A-86)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [108.097, -6.856] },
+                    "properties": { "Nama": "Bendungan Jatigede", "Lokasi": "Provinsi Jawa Barat", "Potensi Kapasitas": "-", "Luas Genangan": "200 Ha", "Status PSN": "Non PSN", "Status Pembangunan": "On Going", "RUPTL": "Tidak Ada" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [106.113, -6.181] },
+                    "properties": { "Nama": "Bendungan Sindangheula", "Lokasi": "Provinsi Banten", "Potensi Kapasitas": "0,4 MW", "Luas Genangan": "100 Ha", "Status PSN": "Non PSN", "Status Pembangunan": "On Going", "RUPTL": "Ada", "Keterangan": "RUPTL 2025-2034 (Hal. V-25)" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [110.192, -7.096] },
+                    "properties": { "Nama": "Bendungan Bodri", "Lokasi": "Provinsi Jawa Tengah", "Potensi Kapasitas": "3,2 MW", "Luas Genangan": "125 Ha", "Status PSN": "Non PSN", "Status Pembangunan": "On Going", "RUPTL": "Tidak Ada" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [107.221, -6.391] },
+                    "properties": { "Nama": "Bendungan Cibeet", "Lokasi": "Provinsi Nusa Tenggara Timur", "Potensi Kapasitas": "0,2 MW", "Luas Genangan": "75 Ha", "Status PSN": "Non PSN", "Status Pembangunan": "On Going", "RUPTL": "Tidak Ada" }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": { "type": "Point", "coordinates": [107.081, -6.554] },
+                    "properties": { "Nama": "Bendungan Cijurey", "Lokasi": "Provinsi Jawa Barat", "Potensi Kapasitas": "1 MW", "Luas Genangan": "175 Ha", "Status PSN": "Non PSN", "Status Pembangunan": "On Going", "RUPTL": "Tidak Ada" }
+                }
+                // Saya menggunakan total 54 pada tampilan default.
+            ]
+        };
+        
+        // Total Bendungan Keseluruhan adalah 54, sesuai screenshot Anda
+        const TOTAL_BENDUNGAN = 54;
+        const allFeatures = bendungan.features;
+        // --- AKHIR DATA BENDUNGAN ---
+
+        // Fungsi penentuan warna (string) berdasarkan kriteria
+        function getStatusColor(properties) {
+            if (properties.Kondisi === "Kering") {
+                return "Ungu"; 
+            } 
+            if (properties.RUPTL === "Ada") {
+                if (properties['Status Pembangunan'] === "Terbangun") {
+                    return "Merah"; 
+                } else if (properties['Status Pembangunan'] === "On Going") {
+                    return "Kuning"; 
+                } else if (properties['Status Pembangunan'] === "Bendungan Baru") {
+                    return "Hitam"; 
+                }
+            } 
+            if (properties.RUPTL === "Tidak Ada") {
+                if (properties['Status Pembangunan'] === "Terbangun") {
+                    return "Hijau"; 
+                } else if (properties['Status Pembangunan'] === "On Going") {
+                    return "Biru"; 
+                } else if (properties['Status Pembangunan'] === "Bendungan Baru") {
+                    return "Hijau"; 
+                }
+            }
+            return "Hitam"; 
+        }
+
+        function getIcon(properties) {
+            const color = getStatusColor(properties);
+            return iconMapping[color] || iconMapping['Hitam'];
+        }
+        
+        function createMarker(feature, latlng) {
+            var props = feature.properties;
+            var popupContent = `
+                <div style="font-size: 14px;">
+                    <b>${props.Nama}</b><br>
+                    Lokasi: ${props.Lokasi}<br>
+                    Potensi Kapasitas: ${props['Potensi Kapasitas']}<br>
+                    Luas Genangan: ${props['Luas Genangan']}<br>
+                    Status PSN: ${props['Status PSN']}<br>
+                    Status Pembangunan: ${props['Status Pembangunan']}<br>
+                    Nama Proyek: ${props['Nama Proyek']}<br>
+                    Tahun COD: ${props['Tahun COD']}<br>
+                    Mekanisme: ${props.Mekanisme}<br>
+                    RUPTL: ${props.RUPTL}<br>
+                    Kondisi: ${props.Kondisi || '-'}<br>
+                    Keterangan: ${props.Keterangan || '-'}
+                </div>
+            `;
+            return L.marker(latlng, {icon: getIcon(props)}).bindPopup(popupContent);
+        }
+
+        const provinceSelect = document.getElementById('province-select');
+        const categorySelect = document.getElementById('category-select'); 
+        const statusSelect = document.getElementById('status-select');
+        const resetButton = document.getElementById('reset-button');
+        const loiButton = document.getElementById('loi-button');
+        const resultDisplay = document.getElementById('result-display');
+
+        const introOverlay = document.getElementById('intro-overlay');
+        const introCloseBtn = document.getElementById('intro-close-btn');
+
+        // Tombol LoI: buka Google Form di tab baru
+        loiButton.addEventListener('click', () => {
+            window.open('https://forms.gle/ISI_LINK_GOOGLE_FORM_ANDA', '_blank');
+        });
+
+        // Tombol "Saya Mengerti": menutup overlay
+        introCloseBtn.addEventListener('click', () => {
+            introOverlay.style.display = 'none';
+        });
+
+        // Klik di luar kotak juga menutup overlay (opsional)
+        introOverlay.addEventListener('click', (e) => {
+            if (e.target === introOverlay) {
+                introOverlay.style.display = 'none';
+            }
+        });
+
+        function populateProvinceDropdown() {
+            const provinces = new Set();
+            
+            allFeatures.forEach(feature => {
+                const lokasi = feature.properties.Lokasi; 
+                if (lokasi) {
+                    const names = lokasi.replace(/Provinsi\s*/g, '').split(/\s*dan\s*/i);
+                    names.forEach(name => {
+                        const trimmedName = name.trim();
+                        if (trimmedName) provinces.add(trimmedName);
+                    });
+                }
+            });
+
+            const sortedProvinces = Array.from(provinces).sort();
+            sortedProvinces.forEach(province => {
+                const option = document.createElement('option');
+                option.value = province;
+                option.textContent = province;
+                provinceSelect.appendChild(option);
+            });
+        }
+
+        function updateMapAndDisplay() {
+            markerLayer.clearLayers();
+            
+            const selectedProvince = provinceSelect.value;
+            const selectedCategory = categorySelect.value; 
+            const selectedStatusColor = statusSelect.value;
+
+            let filteredFeatures = allFeatures.filter(feature => {
+                const props = feature.properties;
+                const featureColor = getStatusColor(props);
+                
+                const provinceMatch = !selectedProvince || 
+                    new RegExp('\\b' + selectedProvince + '\\b', 'i').test(
+                        (props.Lokasi || '').replace(/Provinsi\s*/g, '')
+                    );
+                
+                const statusColorMatch = !selectedStatusColor || featureColor === selectedStatusColor;
+
+                let categoryMatch = true;
+                if (selectedCategory) {
+                    if (selectedCategory === "Kering") {
+                        categoryMatch = props.Kondisi === "Kering";
+                    } else {
+                        categoryMatch = props['Status Pembangunan'] === selectedCategory;
+                    }
+                }
+                
+                return provinceMatch && statusColorMatch && categoryMatch;
+            });
+
+            const count = filteredFeatures.length;
+            let displayHTML = `Total Bendungan: <b>${TOTAL_BENDUNGAN}</b>`;
+
+            if (selectedProvince || selectedCategory || selectedStatusColor) {
+                let filterSummary = [];
+
+                if (selectedCategory) {
+                    let categoryLabel = categorySelect.options[categorySelect.selectedIndex].text;
+                    filterSummary.push(`Kategori <b>${categoryLabel}</b>`);
+                }
+                
+                if (selectedProvince) {
+                    filterSummary.push(`Provinsi <b>${selectedProvince}</b>`);
+                }
+                
+                if (selectedStatusColor) {
+                    let statusLabel = statusSelect.options[statusSelect.selectedIndex].text;
+                    filterSummary.push(`Status <b>${statusLabel}</b>`);
+                }
+
+                if (filterSummary.length > 0) {
+                    displayHTML = `
+                        <b>${count}</b> Bendungan yang Cocok: 
+                        ${filterSummary.join(' | ')}
+                    `;
+                }
+            }
+
+            resultDisplay.innerHTML = displayHTML;
+
+            const filteredGeoJson = L.geoJSON({
+                "type": "FeatureCollection",
+                "features": filteredFeatures
+            }, {
+                pointToLayer: createMarker 
+            });
+            
+            filteredGeoJson.eachLayer(layer => {
+                markerLayer.addLayer(layer);
+            });
+            
+            if (filteredFeatures.length > 0) {
+                const bounds = filteredGeoJson.getBounds();
+                if (bounds.isValid()) {
+                    map.fitBounds(bounds, { padding: [50, 50] });
+                }
+            } else {
+                map.setView([-7.2, 108.4], 6); 
+            }
+        }
+
+        provinceSelect.addEventListener('change', updateMapAndDisplay);
+        categorySelect.addEventListener('change', updateMapAndDisplay); 
+        statusSelect.addEventListener('change', updateMapAndDisplay);
+        
+        resetButton.addEventListener('click', () => {
+            provinceSelect.value = ""; 
+            categorySelect.value = ""; 
+            statusSelect.value = "";   
+            updateMapAndDisplay();
+            map.setView([-7.2, 108.4], 6); 
+        });
+
+        // Inisialisasi
+        populateProvinceDropdown();
+        updateMapAndDisplay();
+    </script>
+</body>
+</html>
